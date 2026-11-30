@@ -78,6 +78,13 @@ ci` — which the shared `hugoh/gh-workflows/hk-check` action does. Spread
 text-hygiene steps stay a local override, same as any other repo
 customization.
 
+`secrets` (`trufflehog`) is an opt-in TruffleHog scan of full git history that
+reports only provider-verified live secrets. It is gated to the `ci` profile
+(verification needs network), so it only runs under `hk check --profile ci` —
+which the shared `hugoh/gh-workflows/hk-check` action does — and needs
+`fetch-depth: 0` and `trufflehog` pinned in `mise.toml`. It complements
+`gitleaks` in `base`, which stays the offline, pre-commit-time check.
+
 The per-language opt-in groups, spread in alongside `base`: `python` (`ruff`,
 `ruff_format`, `ty`), `shell` (`shellcheck`, `shellharden`, `shfmt`), and
 `lua` (`selene`, `stylua`). Two more are opt-in but not spread automatically
