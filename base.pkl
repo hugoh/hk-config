@@ -104,6 +104,38 @@ tf: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
     ["tofu_validate"] = Builtins.tofu_validate
 }
 
+/// Verified-secret scanning with TruffleHog, built on hk's `trufflehog`
+/// builtin. The builtin scans changed files offline with `--no-verification`,
+/// which makes it largely redundant with `gitleaks` in `base`. This group
+/// keeps the builtin (so its name, metadata and tests stay in sync with hk)
+/// but swaps its command for a full-history scan that reports only secrets
+/// the provider confirms are live (`--results=verified`): findings mean
+/// "rotate now", not "looks like a key".
+///
+/// Gated to the `ci` profile: verification calls provider APIs, so it needs
+/// network and is a poor fit for `pre-commit`. The shared
+/// `hugoh/gh-workflows/hk-check` action runs `hk check --profile ci`, so it
+/// runs in CI automatically; run it locally with `hk check --profile ci`.
+/// It reads git history, not a file list, so CI must check out full history
+/// (`fetch-depth: 0`). Opt in explicitly, and pin `trufflehog` in `mise.toml`:
+///
+/// ```
+/// local linters = new Mapping<String, Step> { ...Base.base ...Base.secrets }
+/// ```
+secrets: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
+    ["trufflehog"] = (Builtins.trufflehog) {
+        profiles = List("ci")
+        // Whole-repo history scan, not per file: drop the builtin's file filter.
+        types = null
+        check = new Config.CommandSpec {
+            command = new Config.Command {
+                argv = List("trufflehog", "git", "file://.", "--results=verified", "--fail", "--no-update")
+            }
+            effect = "read"
+        }
+    }
+}
+
 /// Deprecated: biome moved into `base` (it now also covers JSON, replacing
 /// dprint). Kept as an empty group so repos still spreading `...Base.web`
 /// don't break; drop that spread next time you touch those repos' `hk.pkl`.
@@ -170,6 +202,7 @@ allStepKeys: List<String> =
     + shell.keys.toList()
     + lua.keys.toList()
     + tf.keys.toList()
+    + secrets.keys.toList()
     + renovate.keys.toList()
     + checkly.keys.toList()
     + commit_msg.keys.toList()
@@ -217,6 +250,7 @@ stepTools: Mapping<String, String?> = new Mapping<String, String?> {
     ["tofu"] = "tofu"
     ["tofu_validate"] = "tofu"
     ["renovate_config_validator"] = "npm:renovate"
+    ["trufflehog"] = "aqua:trufflesecurity/trufflehog"
     ["checkly_preview"] = null
     ["check_conventional_commit"] = null
 }
