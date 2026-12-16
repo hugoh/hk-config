@@ -1,6 +1,6 @@
 [tools]
 hk = "2.16.0"
-"npm:renovate" = { version = "44.239.1", trust_policy_excludes = ["*"] }
+"npm:renovate" = { version = "44.264.1", trust_policy_excludes = ["*"] }
 pkl = "0.33.1"
 bats = "1.14.0"
 jactionlint = "2.7.0"
