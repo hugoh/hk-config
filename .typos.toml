@@ -1,0 +1,3 @@
+[default.extend-words]
+# Misspelled on purpose in test/typos_step.bats.
+maintainance = "maintainance"
