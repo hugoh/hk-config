@@ -49,7 +49,7 @@ it's just reading a sibling file off disk).
 ## What's in `base.pkl`
 
 The lowest-common-denominator step set found active, unmodified, across every
-hugoh repo's `hk.pkl` `Common` group: `jactionlint`, `pinact`,
+hugoh repo's `hk.pkl` `Common` group: `arbitre`, `pinact`,
 `check_merge_conflict`, `trailing_whitespace`, `mixed_line_ending`,
 `newlines`, `check_case_conflict`, `check_added_large_files`,
 `check_executables_have_shebangs`, `check_symlinks`, `gitleaks`,
@@ -58,6 +58,15 @@ hugoh repo's `hk.pkl` `Common` group: `jactionlint`, `pinact`,
 `hk_validate`. Keys match the `Builtins` identifier they map to, so the step
 name always tells you which
 builtin is running.
+
+`arbitre` runs [arbitre](https://arbitre.jdx.dev), or `jactionlint` (its name
+before v3) where `arbitre` isn't on PATH, so a repo can bump hk-config and
+switch the tool in its `mise.toml` in either order. The fallback goes away, in
+favor of hk's own `arbitre` builtin, once no repo pins `jactionlint`.
+
+`typos` also accepts `arbitre`, which it would otherwise "correct" to `arbiter`.
+A repo's own typos config still applies on top. A repo that overrides the step
+should amend `Base.base["typos"]` rather than `Builtins.typos` to keep this.
 
 `biome` covers JSON as well as JS/TS/JSX — that's why `dprint` (previously
 the only JSON formatter in the shared set) was dropped: dprint's `json` and

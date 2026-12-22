@@ -17,6 +17,52 @@ local hkPinSync: Config.Step = new Config.Step {
     check = "pins=$(grep -Eo 'jdx/hk/releases/download/v[^/]+/hk@[^#]+#' hk.pkl | sed -E 's/.*hk@//; s/#$//' | sort -u); { [ -n \"$pins\" ] && [ \"$(echo \"$pins\" | wc -l)\" -eq 1 ]; } || { echo 'hk.pkl must pin exactly one hk version across amends/import' >&2; exit 1; }; if grep -Eq '^hk *=' mise.toml 2>/dev/null; then grep -Eq \"^hk *= *(\\\"$pins\\\"|\\{[^}]*version *= *\\\"$pins\\\")\" mise.toml || { echo \"mise.toml pins an hk version other than hk.pkl's $pins\" >&2; exit 1; }; fi"
 }
 
+/// Lints GitHub Actions workflows with arbitre, or with jactionlint (its name
+/// before v3) where arbitre isn't on PATH. Temporary: Renovate moves each
+/// repo's `mise.toml` from `jactionlint` to `arbitre` in a different PR than
+/// the one that bumps hk-config, so the step has to work before and after.
+/// Replace it with `Builtins.arbitre` (hk 2.18) once no repo pins jactionlint.
+local arbitreCommand = "$(command -v arbitre || echo jactionlint)"
+local arbitre: Config.Step = (Builtins.jactionlint) {
+    // SARIF rather than the builtin's gcc: it is what `Builtins.arbitre` uses.
+    diagnostic_format = "sarif"
+    check = new Config.CommandSpec {
+        command = "\(arbitreCommand) --format sarif {{files}}"
+        effect = "read"
+    }
+    check_diff = new Config.CommandSpec {
+        command = "hk util sarif-diff -- \(arbitreCommand) --format sarif {{files}}"
+        effect = "read"
+    }
+    fix = new Config.CommandSpec {
+        command = "\(arbitreCommand) --fix {{files}}"
+        effect = "write"
+    }
+}
+
+/// typos, taught the tool names it would otherwise "correct" in every repo:
+/// `arbitre` becomes `arbiter`, in `mise.toml` too. The words go in as an
+/// extra config on stdin, which typos merges with the repo's own config file.
+/// Repos overriding this step should amend it, not `Builtins.typos`.
+local typosCommand = #"printf '[default.extend-words]\narbitre = "arbitre"\n' | typos --config /dev/stdin --force-exclude"#
+local typos: Config.Step = (Builtins.typos) {
+    // The builtin's commands, with typosCommand in place of typos.
+    check_diff = new Config.CommandSpec {
+        command = """
+            status=0
+            output=$(\(typosCommand) --diff {{files}}) || status=$?
+            [ -z "$output" ] && exit "$status"
+            printf "%s" "$output"
+            exit 1
+            """
+        effect = "read"
+    }
+    fix = new Config.CommandSpec {
+        command = "\(typosCommand) --write-changes {{files}}"
+        effect = "write"
+    }
+}
+
 /// The lowest-common-denominator step set shared by every hugoh repo's
 /// `hk.pkl`: the same key/value pairs, active and unmodified, across all of
 /// them. Repo-specific overrides (excludes, custom commands, etc.) are
@@ -33,7 +79,7 @@ local hkPinSync: Config.Step = new Config.Step {
 /// }
 /// ```
 base: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
-    ["jactionlint"] = Builtins.jactionlint
+    ["arbitre"] = arbitre
     ["pinact"] = Builtins.pinact
     ["check_merge_conflict"] = Builtins.check_merge_conflict
     ["trailing_whitespace"] = Builtins.trailing_whitespace
@@ -48,7 +94,7 @@ base: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
     ["rumdl"] = Builtins.rumdl
     ["rumdl_format"] = Builtins.rumdl_format
     ["biome"] = Builtins.biome
-    ["typos"] = Builtins.typos
+    ["typos"] = typos
     ["mise"] = Builtins.mise
     ["tombi"] = Builtins.tombi
     ["tombi_format"] = Builtins.tombi_format
@@ -214,7 +260,8 @@ allStepKeys: List<String> =
 /// rules, and `scripts/check-step-tools.sh` fails if it drifts from
 /// `allStepKeys`.
 stepTools: Mapping<String, String?> = new Mapping<String, String?> {
-    ["jactionlint"] = "jactionlint"
+    // Repos that haven't migrated yet still pin "jactionlint".
+    ["arbitre"] = "arbitre"
     ["pinact"] = "pinact"
     ["check_merge_conflict"] = null
     ["trailing_whitespace"] = null
