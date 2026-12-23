@@ -8,7 +8,7 @@
       "matchStrings": [
         "package://github\\.com/hugoh/hk-config/releases/download/v[^/]+/hk-config@(?<currentValue>[^#]+)#"
       ],
-      "datasourceTemplate": "github-tags",
+      "datasourceTemplate": "github-releases",
       "packageNameTemplate": "hugoh/hk-config",
       "extractVersionTemplate": "^v(?<version>.*)$",
       "versioningTemplate": "semver",

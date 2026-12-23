@@ -97,7 +97,7 @@ async function extract(file, content) {
 const hk = (v) =>
   `jdx/hk@${v} from hugoh/hk-config/^hk-v(?<version>.*)$ (github-releases)`;
 const hkConfig = (v) =>
-  `hugoh/hk-config@${v} from hugoh/hk-config/^v(?<version>.*)$ (github-tags)`;
+  `hugoh/hk-config@${v} from hugoh/hk-config/^v(?<version>.*)$ (github-releases)`;
 
 const fixture = (name) =>
   readFileSync(join(root, "test", "fixtures", name), "utf8");
