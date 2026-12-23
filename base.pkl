@@ -63,6 +63,45 @@ local typos: Config.Step = (Builtins.typos) {
     }
 }
 
+/// rumdl without its line-length rule (MD013), so prose needn't be wrapped by
+/// hand. `--extend-disable` adds to the repo's own rumdl config, which can't
+/// turn the rule back on.
+local rumdl: Config.Step = (Builtins.rumdl) {
+    check = new Config.CommandSpec {
+        command = new Config.Command {
+            argv = List("rumdl", "check", "--extend-disable", "MD013", "{{files}}")
+        }
+        effect = "read"
+    }
+    check_diff = new Config.CommandSpec {
+        command = new Config.Command {
+            argv = List("rumdl", "check", "--extend-disable", "MD013", "--diff", "{{files}}")
+        }
+        effect = "read"
+    }
+    fix = new Config.CommandSpec {
+        command = new Config.Command {
+            argv = List("rumdl", "check", "--extend-disable", "MD013", "--fix", "{{files}}")
+        }
+        effect = "write"
+    }
+}
+
+local rumdlFormat: Config.Step = (Builtins.rumdl_format) {
+    check_diff = new Config.CommandSpec {
+        command = new Config.Command {
+            argv = List("rumdl", "fmt", "--extend-disable", "MD013", "--check", "--diff", "{{files}}")
+        }
+        effect = "read"
+    }
+    fix = new Config.CommandSpec {
+        command = new Config.Command {
+            argv = List("rumdl", "fmt", "--extend-disable", "MD013", "{{files}}")
+        }
+        effect = "write"
+    }
+}
+
 /// The lowest-common-denominator step set shared by every hugoh repo's
 /// `hk.pkl`: the same key/value pairs, active and unmodified, across all of
 /// them. Repo-specific overrides (excludes, custom commands, etc.) are
@@ -91,8 +130,8 @@ base: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
     ["check_symlinks"] = Builtins.check_symlinks
     ["gitleaks"] = Builtins.gitleaks
     ["ghalint_workflow"] = Builtins.ghalint_workflow
-    ["rumdl"] = Builtins.rumdl
-    ["rumdl_format"] = Builtins.rumdl_format
+    ["rumdl"] = rumdl
+    ["rumdl_format"] = rumdlFormat
     ["biome"] = Builtins.biome
     ["typos"] = typos
     ["mise"] = Builtins.mise

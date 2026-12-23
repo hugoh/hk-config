@@ -64,6 +64,10 @@ before v3) where `arbitre` isn't on PATH, so a repo can bump hk-config and
 switch the tool in its `mise.toml` in either order. The fallback goes away, in
 favor of hk's own `arbitre` builtin, once no repo pins `jactionlint`.
 
+`rumdl` and `rumdl_format` don't enforce a line length (MD013), whatever the repo's
+own rumdl config says; the rest of that config applies. A repo that overrides a step
+should amend `Base.base["rumdl"]` rather than `Builtins.rumdl` to keep this.
+
 `typos` also accepts `arbitre`, which it would otherwise "correct" to `arbiter`.
 A repo's own typos config still applies on top. A repo that overrides the step
 should amend `Base.base["typos"]` rather than `Builtins.typos` to keep this.
