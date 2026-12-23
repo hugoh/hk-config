@@ -6,6 +6,16 @@ on: # yamllint disable-line rule:truthy
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release exactly this version, e.g. 2.0.0-rc.1; a suffix makes it a pre-release, allowed from any branch
+        type: string
+        default: ""
+      dry_run:
+        description: Work out the version and build without releasing
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -47,8 +57,8 @@ jobs:
 
   release:
     needs: ci-gate
-    if: github.event_name == 'push'
-    uses: hugoh/gh-workflows/.github/workflows/release.yml@efe520da042a5a062a4c4c0010ccdcf4193e91f7 # v1.50.1
+    if: github.event_name != 'pull_request'
+    uses: hugoh/gh-workflows/.github/workflows/release.yml@3a4a8ff7d5d238930deb43c875aa8ff8962ffa9b # v1.52.0
     permissions:
       contents: write
       id-token: write
@@ -56,18 +66,34 @@ jobs:
     with:
       package-command: pkl project package --output-path dist
       package-artifacts: dist/*
+      version: ${{ inputs.version || '' }}
+      dry-run: ${{ inputs.dry_run || false }}
+      tag-app-client-id: ${{ vars.TAG_APP_CLIENT_ID }}
+    secrets:
+      TAG_APP_PRIVATE_KEY: ${{ secrets.TAG_APP_PRIVATE_KEY }}
 
   hk-release:
     needs: release
+    if: github.event_name == 'push'
     timeout-minutes: 5
     runs-on: ubuntu-latest
+    environment: release
     permissions:
-      contents: write
+      contents: read
     steps:
+      # Only the App may create tags, and this release creates its own.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
       - run: ./scripts/publish-hk-release.sh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
