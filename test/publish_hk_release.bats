@@ -41,6 +41,18 @@ commit_hk() {
     grep -q "^release create hk-v2.12.0 --target $(git rev-parse v3.10.0) --latest=false " "$GH_LOG"
 }
 
+@test "ignores pre-releases" {
+    commit_hk 2.12.0
+    git tag v3.10.0
+    commit_hk 2.13.0
+    git tag v3.11.0-rc.1
+
+    run "$SCRIPT"
+
+    [ "$status" -eq 0 ]
+    grep -q "^release create hk-v2.12.0 " "$GH_LOG"
+}
+
 @test "does nothing when the hk release already exists" {
     commit_hk 2.12.0
     git tag v3.10.0
