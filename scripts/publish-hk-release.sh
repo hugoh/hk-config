@@ -4,7 +4,8 @@
 # those versions.
 set -euo pipefail
 
-tag=$(git tag --list 'v[0-9]*' --sort=-v:refname | sed -n 1p)
+# Without pre-releases, whose hk isn't supported by any stable version yet.
+tag=$(git tag --list 'v[0-9]*' --sort=-v:refname | sed -n '/-/!{p;q;}')
 hk=$(git show "${tag}:base.pkl" | sed -n 's/^min_hk_version = "\(.*\)"/\1/p')
 if [ "$hk" = "" ]; then
     echo "no min_hk_version in ${tag}:base.pkl" >&2
