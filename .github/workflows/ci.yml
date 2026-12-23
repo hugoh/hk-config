@@ -68,32 +68,19 @@ jobs:
       package-artifacts: dist/*
       version: ${{ inputs.version || '' }}
       dry-run: ${{ inputs.dry_run || false }}
-      tag-app-client-id: ${{ vars.TAG_APP_CLIENT_ID }}
-    secrets:
-      TAG_APP_PRIVATE_KEY: ${{ secrets.TAG_APP_PRIVATE_KEY }}
 
   hk-release:
     needs: release
     if: github.event_name == 'push'
     timeout-minutes: 5
     runs-on: ubuntu-latest
-    environment: release
     permissions:
-      contents: read
+      contents: write
     steps:
-      # Only the App may create tags, and this release creates its own.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        with:
-          client-id: ${{ vars.TAG_APP_CLIENT_ID }}
-          private-key: ${{ secrets.TAG_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-workflows: write
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
       - run: ./scripts/publish-hk-release.sh
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
