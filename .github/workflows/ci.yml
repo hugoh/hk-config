@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   hk:
-    uses: hugoh/gh-workflows/.github/workflows/hk.yml@b6de28b251bf293079c8ca2da5937070fd4e5dd7 # v1.44.0
+    uses: hugoh/gh-workflows/.github/workflows/hk.yml@3a4a8ff7d5d238930deb43c875aa8ff8962ffa9b # v1.52.0
     with:
       apt-packages: zsh
     permissions:
@@ -30,7 +30,7 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - uses: hugoh/gh-workflows/setup@b6de28b251bf293079c8ca2da5937070fd4e5dd7 # v1.44.0
+      - uses: hugoh/gh-workflows/setup@3a4a8ff7d5d238930deb43c875aa8ff8962ffa9b # v1.52.0
       - run: mise run test
 
   # The single required status check, and all that release waits on.
