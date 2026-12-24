@@ -120,6 +120,12 @@ const cases = [
   ],
   ["fixture mise.toml", "mise.toml", fixture("mise.toml"), [hk("2.0.1")]],
   [
+    "fixture mise.toml (as a conf.d fragment)",
+    ".config/mise/conf.d/lint.toml",
+    fixture("mise.toml"),
+    [hk("2.0.1")],
+  ],
+  [
     "fixture mise.toml (table form)",
     "mise.toml",
     fixture("mise-table.toml"),

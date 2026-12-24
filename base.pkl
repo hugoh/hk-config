@@ -5,16 +5,17 @@ import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtin
 min_hk_version = "2.17.0"
 
 /// Fails when a consuming repo's `hk.pkl` `amends` and `import` pins
-/// disagree, or when a `mise.toml` `hk` pin differs from the `hk.pkl` one.
+/// disagree, or when mise's `hk` pin (in `mise.toml` or a
+/// `.config/mise/conf.d` fragment) differs from the `hk.pkl` one.
 /// It doesn't compare against `min_hk_version`: from hk 2.13, a consumer
 /// whose hk differs from the one this release was built against fails while
 /// loading its config, before any step runs. Rides along in `base`, so it
 /// needs no per-repo wiring.
 local hkPinSync: Config.Step = new Config.Step {
-    glob = List("hk.pkl", "mise.toml")
+    glob = List("hk.pkl", "mise.toml", ".config/mise/conf.d/*.toml")
     // One line, ';'-separated, no backslash continuations: hk flattens the
     // command, so a continuation backslash reaches grep as a literal argument.
-    check = "pins=$(grep -Eo 'jdx/hk/releases/download/v[^/]+/hk@[^#]+#' hk.pkl | sed -E 's/.*hk@//; s/#$//' | sort -u); { [ -n \"$pins\" ] && [ \"$(echo \"$pins\" | wc -l)\" -eq 1 ]; } || { echo 'hk.pkl must pin exactly one hk version across amends/import' >&2; exit 1; }; if grep -Eq '^hk *=' mise.toml 2>/dev/null; then grep -Eq \"^hk *= *(\\\"$pins\\\"|\\{[^}]*version *= *\\\"$pins\\\")\" mise.toml || { echo \"mise.toml pins an hk version other than hk.pkl's $pins\" >&2; exit 1; }; fi"
+    check = "pins=$(grep -Eo 'jdx/hk/releases/download/v[^/]+/hk@[^#]+#' hk.pkl | sed -E 's/.*hk@//; s/#$//' | sort -u); { [ -n \"$pins\" ] && [ \"$(echo \"$pins\" | wc -l)\" -eq 1 ]; } || { echo 'hk.pkl must pin exactly one hk version across amends/import' >&2; exit 1; }; for f in mise.toml .config/mise/conf.d/*.toml; do if grep -Eq '^hk *=' \"$f\" 2>/dev/null; then grep -Eq \"^hk *= *(\\\"$pins\\\"|\\{[^}]*version *= *\\\"$pins\\\")\" \"$f\" || { echo \"$f pins an hk version other than hk.pkl's $pins\" >&2; exit 1; }; fi; done"
 }
 
 /// Lints GitHub Actions workflows with arbitre, or with jactionlint (its name
