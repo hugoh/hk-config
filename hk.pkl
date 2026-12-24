@@ -72,6 +72,6 @@ hooks {
         steps = Base.commit_msg
     }
     ["pre-push"] {
-        steps = linters
+        steps = (linters) { ...Base.pre_push }
     }
 }
