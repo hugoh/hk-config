@@ -13,19 +13,20 @@ trap 'rm -rf "$work"' EXIT
 
 pin() { printf 'package://github.com/jdx/hk/releases/download/v%s/hk@%s#/Config.pkl\n' "$1" "$1"; }
 
-# run_case <name> <expected: pass|fail> <amends pin> <import pin> <mise pin|-> [table]
+# run_case <name> <expected: pass|fail> <amends pin> <import pin> <mise pin|-> [table|string] [mise file]
 run_case() {
-    local name=$1 expected=$2 amends=$3 import=$4 mise=$5 form=${6:-string} actual=pass
-    rm -rf "${work:?}"/*
+    local name=$1 expected=$2 amends=$3 import=$4 mise=$5 form=${6:-string} file=${7:-mise.toml} actual=pass
+    rm -rf "${work:?}"/* "${work:?}"/.config
+    mkdir -p "$work/$(dirname "$file")"
     {
         printf 'amends "%s"\n' "$(pin "$amends")"
         printf 'import "%s"\n' "$(pin "$import")"
     } >"$work/hk.pkl"
     if [ "$mise" != "-" ]; then
         if [ "$form" = table ]; then
-            printf '[tools]\nhk = { version = "%s", workflow = "release.yml" }\n' "$mise" >"$work/mise.toml"
+            printf '[tools]\nhk = { version = "%s", workflow = "release.yml" }\n' "$mise" >"$work/$file"
         else
-            printf '[tools]\nhk = "%s"\n' "$mise" >"$work/mise.toml"
+            printf '[tools]\nhk = "%s"\n' "$mise" >"$work/$file"
         fi
     fi
     (cd "$work" && bash -c "$check") >/dev/null 2>&1 || actual=fail
@@ -45,5 +46,7 @@ run_case "mise.toml differs from hk.pkl" fail 99.0.0 99.0.0 "$min"
 run_case "mise.toml ahead of hk.pkl" fail "$min" "$min" 99.0.0
 run_case "mise.toml table form matches" pass "$min" "$min" "$min" table
 run_case "mise.toml table form differs" fail 99.0.0 99.0.0 "$min" table
+run_case "conf.d fragment matches" pass "$min" "$min" "$min" string .config/mise/conf.d/lint.toml
+run_case "conf.d fragment differs" fail 99.0.0 99.0.0 "$min" string .config/mise/conf.d/lint.toml
 
 exit "$failed"

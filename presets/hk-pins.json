@@ -16,8 +16,12 @@
     },
     {
       "customType": "regex",
-      "description": "Bump the jdx/hk pin in package:// URLs (.pkl) and mise.toml together, only to versions an hk-config release advertises as hk-vX.Y.Z",
-      "managerFilePatterns": ["/\\.pkl$/", "/(^|/)mise\\.toml$/"],
+      "description": "Bump the jdx/hk pin in package:// URLs (.pkl) and mise's config (mise.toml, .config/mise/conf.d) together, only to versions an hk-config release advertises as hk-vX.Y.Z",
+      "managerFilePatterns": [
+        "/\\.pkl$/",
+        "/(^|/)mise\\.toml$/",
+        "/(^|/)\\.config/mise/conf\\.d/[^/]+\\.toml$/"
+      ],
       "matchStrings": [
         "package://github\\.com/jdx/hk/releases/download/v[^/]+/hk@(?<currentValue>[^#]+)#",
         "(?:^|\\r\\n|\\r|\\n)hk\\s*=\\s*\"(?<currentValue>[^\"]+)\"\\s*(?:\\r\\n|\\r|\\n|$)",
