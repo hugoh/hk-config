@@ -115,6 +115,21 @@ spreading it into the shared `linters` mapping used by
 check/pre-commit/pre-push/fix fails with "Variable `commit_msg_file` is not
 defined".
 
+`pre_push` replaces `base`'s `gitleaks` step, which scans the working tree, with
+one that scans every commit being pushed. It catches a secret that a later
+commit removes. Use it in the `pre-push` hook only:
+
+```pkl
+["pre-push"] {
+    steps = (linters) { ...Base.pre_push }
+}
+```
+
+Spreading it into `linters` itself fails, because the other hooks have no ref
+range. The step also fails when one push updates several refs: push them one at
+a time. If it blocks a push, remove the secret from the commit that added it;
+deleting it in a new commit still pushes the old one.
+
 `hk_pin_sync` fails if the consuming repo's `hk.pkl` `amends`/`import` hk pins
 disagree, or if an `hk = "..."` (or `hk = { version = "...", ... }`) entry in its
 `mise.toml` differs from the

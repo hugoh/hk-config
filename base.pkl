@@ -238,10 +238,41 @@ checkly: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
     }
 }
 
+/// Secret scanning for `pre-push`: gitleaks over every commit being pushed,
+/// instead of the working tree that `base`'s `gitleaks` step scans. It catches
+/// a secret that a later commit removes, and it doesn't depend on the working
+/// tree matching what is pushed (with jj it often doesn't).
+///
+/// The step is also named `gitleaks`, so amending `linters` with this group
+/// replaces the working-tree scan rather than scanning twice:
+///
+/// ```
+/// hooks {
+///     ["pre-push"] { steps = (linters) { ...Base.pre_push } }
+/// }
+/// ```
+///
+/// Never put it into `linters` itself: the other hooks have no ref range, and
+/// the step fails without one. It also fails when one push updates several
+/// refs, which no single range covers; push them one at a time.
+pre_push: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
+    ["gitleaks"] = (Builtins.gitleaks) {
+        requires_ref_range = true
+        check = new Config.CommandSpec {
+            command = new Config.Command {
+                argv = List("gitleaks", "git", "--redact", "--verbose", "--no-banner", "--log-opts={{from_ref}}..{{to_ref}}")
+            }
+            effect = "read"
+        }
+    }
+}
+
 /// Flat list of every step key across all groups above. Consumed by
 /// `scripts/check-readme-steps.sh` to verify the README documents each step —
 /// when you add a group, append its `.keys` here too. Not for spreading into
 /// hooks; use the individual groups for that.
+/// `pre_push` is left out: it only replaces `base`'s `gitleaks`, and
+/// `scripts/check-step-tools.sh` needs each key to appear once.
 allStepKeys: List<String> =
     base.keys.toList()
     + python.keys.toList()
