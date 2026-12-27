@@ -253,16 +253,35 @@ checkly: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
 /// }
 /// ```
 ///
-/// Never put it into `linters` itself: the other hooks have no ref range, and
-/// the step fails without one. It also fails when one push updates several
-/// refs, which no single range covers; push them one at a time.
+/// Never put it into `linters` itself: the other hooks have no pushed refs or
+/// ref range, and the step fails without either.
+///
+/// One scan covers every ref the push updates: the commits they reach that no
+/// remote-tracking ref of that remote has. hk's own `scan = "commits"` takes a
+/// single range, so it refuses such a push.
 pre_push: Mapping<String, Config.Step> = new Mapping<String, Config.Step> {
     ["gitleaks"] = (Builtins.gitleaks) {
-        requires_ref_range = true
+        // git's list of updated refs, one `<ref> <oid> <remote ref> <remote oid>` per line.
+        stdin = "{{ hook_stdin | default(value='') }}"
+        env { ["PUSH_ARGS"] = "{{ hook_args | default(value='') }}" }
         check = new Config.CommandSpec {
-            command = new Config.Command {
-                argv = List("gitleaks", "git", "--redact", "--verbose", "--no-banner", "--log-opts={{from_ref}}..{{to_ref}}")
-            }
+            command = #"""
+                refs=$(cat)
+                tips=$(printf '%s\n' "$refs" | awk '$2 ~ /[^0]/ { print $2 }' | tr '\n' ' ')
+                if [ -n "$tips" ]; then
+                    range="$tips--not --remotes=${PUSH_ARGS%% *}"
+                elif [ -n "$refs" ]; then
+                    exit 0
+                elif [ -n "$HK_FROM_REF" ]; then
+                    range="$HK_FROM_REF..${HK_TO_REF:-HEAD}"
+                else
+                    echo "gitleaks: no pushed refs or ref range to scan" >&2
+                    exit 1
+                fi
+                # gitleaks succeeds without scanning when git can't read the range.
+                git rev-list --count $range >/dev/null || exit 1
+                gitleaks git --redact --verbose --no-banner --log-opts="$range"
+                """#
             effect = "read"
         }
     }
