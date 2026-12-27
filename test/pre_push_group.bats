@@ -102,12 +102,49 @@ pre_push() {
     [[ $output == *"leaks found: 1"* ]] || false
 }
 
-@test "a push that updates several refs fails instead of going unscanned" {
+@test "a clean push of several refs passes" {
     echo ok >notes.txt
     commit clean
     run pre_push "$BASE" "$ZERO"
+    [ "$status" -eq 0 ]
+    [[ $output == *"1 commits scanned"* ]] || false
+}
+
+@test "a secret in only the second pushed ref is blocked" {
+    git checkout -q -b clean
+    echo ok >notes.txt
+    commit clean
+    git checkout -q main
+    add_secret
+    remove_secret
+    printf 'refs/heads/a %s refs/heads/a %s\nrefs/heads/b %s refs/heads/b %s\n' "$(git rev-parse clean)" "$ZERO" "$(git rev-parse main)" "$ZERO" >"$BATS_TEST_TMPDIR/refs"
+    run bash -c "hk run pre-push --from-hook origin url <'$BATS_TEST_TMPDIR/refs' 2>&1"
     [ "$status" -ne 0 ]
-    [[ $output == *"one at a time"* ]] || false
+    [[ $output == *"leaks found: 1"* ]] || false
+}
+
+@test "a hook without pushed refs or a range fails instead of going unscanned" {
+    sed -i.bak 's/^steps = linters$/steps = (linters) { ...Base.pre_push }/' hk.pkl
+    run hk check --all
+    [ "$status" -ne 0 ]
+    [[ $output == *"no pushed refs or ref range to scan"* ]] || false
+}
+
+@test "an explicit bad range fails" {
+    run bash -c "hk run pre-push --from-ref $BASE --to-ref nope </dev/null 2>&1"
+    [ "$status" -ne 0 ]
+}
+
+@test "an explicit range is scanned" {
+    add_secret
+    remove_secret
+    run bash -c "hk run pre-push --from-ref $BASE --to-ref HEAD </dev/null 2>&1"
+    [[ $output == *"leaks found: 1"* ]] || false
+}
+
+@test "deleting a ref passes" {
+    run bash -c "echo '(delete) $ZERO refs/heads/b $BASE' | hk run pre-push --from-hook origin url 2>&1"
+    [ "$status" -eq 0 ]
 }
 
 @test "hk check still scans the working tree" {

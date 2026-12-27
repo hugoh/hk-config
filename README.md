@@ -125,9 +125,9 @@ commit removes. Use it in the `pre-push` hook only:
 }
 ```
 
-Spreading it into `linters` itself fails, because the other hooks have no ref
-range. The step also fails when one push updates several refs: push them one at
-a time. If it blocks a push, remove the secret from the commit that added it;
+Spreading it into `linters` itself fails, because the other hooks have no pushed
+refs or ref range. A push that updates several refs is scanned in one go. If it
+blocks a push, remove the secret from the commit that added it;
 deleting it in a new commit still pushes the old one.
 
 `hk_pin_sync` fails if the consuming repo's `hk.pkl` `amends`/`import` hk pins
