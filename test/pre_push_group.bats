@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# base.pkl's `pre_push` group must replace the working-tree gitleaks scan with
+# base.pkl's `pre_push` group must replace the file scan of betterleaks with
 # one over the pushed commits, in the pre-push hook only. Runs the real hk and
-# gitleaks.
+# betterleaks.
 
 bats_require_minimum_version 1.5.0
 
@@ -23,7 +23,7 @@ import "base.pkl" as Base
 min_hk_version = Base.min_hk_version
 
 local linters = new Mapping<String, Step> {
-    ["gitleaks"] = Base.base["gitleaks"]
+    ["betterleaks"] = Base.base["betterleaks"]
 }
 
 steps = linters
@@ -51,7 +51,7 @@ commit() {
 
 add_secret() {
     # Split so that secret scanners don't flag this file.
-    printf 'awsToken = "%s%s"\n' AKIA LALEMEL33243OLIA >secret.txt
+    printf 'token = "%s%s"\n' ghp_ qOomCIZBWchHR4v5FPp9UiQRS9CyigrCkXXuIJQPfe63f12a >secret.txt
     commit "add secret"
 }
 
@@ -74,8 +74,8 @@ pre_push() {
     commit clean
     run pre_push "$BASE"
     [ "$status" -eq 0 ]
-    [[ $output == *"gitleaks git"* ]] || false
-    [[ $output != *"gitleaks dir"* ]] || false
+    [[ $output == *"betterleaks stdin"* ]] || false
+    [[ $output != *"betterleaks fs"* ]] || false
 }
 
 @test "a secret in the pushed commits is blocked, and redacted" {
@@ -83,7 +83,7 @@ pre_push() {
     run pre_push "$BASE"
     [ "$status" -ne 0 ]
     [[ $output == *"leaks found: 1"* ]] || false
-    [[ $output != *LALEMEL33243OLIA* ]] || false
+    [[ $output != *qOomCIZBWchHR4v5FPp9* ]] || false
 }
 
 @test "a secret that a later commit removes is blocked" {
@@ -107,7 +107,7 @@ pre_push() {
     commit clean
     run pre_push "$BASE" "$ZERO"
     [ "$status" -eq 0 ]
-    [[ $output == *"1 commits scanned"* ]] || false
+    [[ $output == *"no leaks found"* ]] || false
 }
 
 @test "a secret in only the second pushed ref is blocked" {
@@ -150,8 +150,17 @@ pre_push() {
 @test "hk check still scans the working tree" {
     run hk check --all
     [ "$status" -eq 0 ]
-    [[ $output == *"gitleaks dir"* ]] || false
+    [[ $output == *"betterleaks fs"* ]] || false
     add_secret
     run hk check --all
     [ "$status" -ne 0 ]
+}
+
+@test "a low-confidence placeholder passes both scans" {
+    echo 'password = "s3cret"' >config.toml
+    commit placeholder
+    run hk check --all
+    [ "$status" -eq 0 ]
+    run pre_push "$BASE"
+    [ "$status" -eq 0 ]
 }
