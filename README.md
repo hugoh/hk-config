@@ -46,23 +46,53 @@ This repo's own `hk.pkl` does the same thing, importing `base.pkl` locally
 (`import "base.pkl"`, not the package URL — no bootstrapping problem, since
 it's just reading a sibling file off disk).
 
+### Migrating from gitleaks and ghalint
+
+The release that replaced `gitleaks` with `betterleaks` and dropped
+`ghalint_workflow` needs changes in each repo. In the PR that adopts it:
+
+1. In `mise.toml`, add `betterleaks` (version 2), and remove `gitleaks` and
+   `ghalint`.
+2. Make sure that `mise.toml` pins `arbitre`: the fallback to `jactionlint` is gone.
+3. In `hk.pkl`, rename any `["gitleaks"]` override to `["betterleaks"]`, and
+   remove any `["ghalint_workflow"]` one.
+4. Remove `...Base.secrets` and the `trufflehog` pin, if the repo has them: the
+   group is gone.
+5. Turn on `workflow-secret-scope` in `.github/arbitre.yaml` (see below).
+
 ## What's in `base.pkl`
 
 The lowest-common-denominator step set found active, unmodified, across every
-hugoh repo's `hk.pkl` `Common` group: `arbitre`, `pinact`,
+hugoh repo's `hk.pkl` `Common` group: `arbitre`, `arbitre_online`, `pinact`,
 `check_merge_conflict`, `trailing_whitespace`, `mixed_line_ending`,
 `newlines`, `check_case_conflict`, `check_added_large_files`,
-`check_executables_have_shebangs`, `check_symlinks`, `gitleaks`,
-`ghalint_workflow`, `rumdl`, `rumdl_format`, `biome`, `typos`,
+`check_executables_have_shebangs`, `check_symlinks`, `betterleaks`,
+`rumdl`, `rumdl_format`, `biome`, `typos`,
 `mise`, `tombi`, `tombi_format`, `ryl`, `ryl_format`, `hk_pin_sync`,
 `hk_validate`. Keys match the `Builtins` identifier they map to, so the step
 name always tells you which
 builtin is running.
 
-`arbitre` runs [arbitre](https://arbitre.jdx.dev), or `jactionlint` (its name
-before v3) where `arbitre` isn't on PATH, so a repo can bump hk-config and
-switch the tool in its `mise.toml` in either order. The fallback goes away, in
-favor of hk's own `arbitre` builtin, once no repo pins `jactionlint`.
+`arbitre` runs [arbitre](https://arbitre.jdx.dev) offline. `arbitre_online` adds
+its online checks, such as pinned actions with a known vulnerability or commits
+that exist only in a fork. It is gated to the `ci` profile, and reports without
+fixing. It uses `GITHUB_TOKEN`, or the token that `hugoh/gh-workflows/hk-check`
+sets for pinact.
+
+`betterleaks` leaves out findings of low confidence, which are mostly
+placeholders in tests and docs. It doesn't read `.gitleaks.toml` or
+`.gitleaksignore`, but `gitleaks:allow` comments still work.
+
+`arbitre` also replaces `ghalint`. Two of ghalint's policies (no secrets in the
+`env` of a workflow or of a job) are off in arbitre's default profile, so turn
+them on in each repo's `.github/arbitre.yaml`:
+
+```yaml
+rules:
+  workflow-secret-scope:
+    level: error
+    job-level: true
+```
 
 `typos` also accepts `arbitre`, which it would otherwise "correct" to `arbiter`.
 A repo's own typos config still applies on top. A repo that overrides the step
@@ -87,13 +117,6 @@ ci` — which the shared `hugoh/gh-workflows/hk-check` action does. Spread
 text-hygiene steps stay a local override, same as any other repo
 customization.
 
-`secrets` (`trufflehog`) is an opt-in TruffleHog scan of full git history that
-reports only provider-verified live secrets. It is gated to the `ci` profile
-(verification needs network), so it only runs under `hk check --profile ci` —
-which the shared `hugoh/gh-workflows/hk-check` action does — and needs
-`fetch-depth: 0` and `trufflehog` pinned in `mise.toml`. It complements
-`gitleaks` in `base`, which stays the offline, pre-commit-time check.
-
 The per-language opt-in groups, spread in alongside `base`: `python` (`ruff`,
 `ruff_format`, `ty`), `shell` (`shellcheck`, `shellharden`, `shfmt`), and
 `lua` (`selene`, `stylua`). Two more are opt-in but not spread automatically
@@ -115,7 +138,7 @@ spreading it into the shared `linters` mapping used by
 check/pre-commit/pre-push/fix fails with "Variable `commit_msg_file` is not
 defined".
 
-`pre_push` replaces `base`'s `gitleaks` step, which scans the working tree, with
+`pre_push` replaces `base`'s `betterleaks` step, which scans files, with
 one that scans every commit being pushed. It catches a secret that a later
 commit removes. Use it in the `pre-push` hook only:
 
@@ -207,7 +230,7 @@ of the package.
 
 Releases are automatic, same as
 [`gh-workflows`](https://github.com/hugoh/gh-workflows). Every push to `main`
-runs `.github/workflows/release.yml`, a thin caller of the reusable
+runs the `release` job of `.github/workflows/ci.yml`, a thin caller of the reusable
 [`hugoh/gh-workflows/.github/workflows/release.yml`](https://github.com/hugoh/gh-workflows/blob/main/.github/workflows/release.yml),
 which runs [`hugoh/cog-bump`](https://github.com/hugoh/cog-bump) (cocogitto) to
 inspect commits since the last tag and bump semver based on
