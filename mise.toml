@@ -1,7 +1,5 @@
 [tools]
-# hk signs its releases on main from 2.20 on, which mise's registry accepts from
-# 2027.1.1 on. Drop `workflow` once CI runs that mise.
-hk = { version = "2.20.0", workflow = "release.yml@refs/heads/main" }
+hk = "2.20.0"
 "npm:renovate" = { version = "45.49.6", trust_policy_excludes = ["*"] }
 pkl = "0.33.2"
 bats = "1.14.0"
